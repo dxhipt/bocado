@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { ChevronLeft, Drumstick, Droplet, Wheat } from 'lucide-react'
 
 export const COLOR = {
@@ -173,7 +174,8 @@ export function Hoja({ abierta, onCerrar, children, titulo }: { abierta: boolean
     }
   }, [abierta, visible])
   if (!visible) return null
-  return (
+  // Portal al <body>: dentro de una zona con scroll, Safari en iOS la dejaría debajo de la barra de pestañas
+  return createPortal(
     <div className="fixed inset-0 z-50">
       <div
         className="absolute inset-0 bg-black/30"
@@ -181,7 +183,7 @@ export function Hoja({ abierta, onCerrar, children, titulo }: { abierta: boolean
         onClick={onCerrar}
       />
       <div
-        className="absolute inset-x-0 bottom-0 rounded-t-[28px] bg-white px-5 pt-3"
+        className="absolute inset-x-0 bottom-0 max-h-[90dvh] overflow-y-auto overscroll-contain rounded-t-[28px] bg-white px-5 pt-3 text-[#111]"
         style={{
           paddingBottom: 'calc(env(safe-area-inset-bottom) + 20px)',
           transform: saliendo ? 'translateY(100%)' : 'translateY(0)',
@@ -193,7 +195,8 @@ export function Hoja({ abierta, onCerrar, children, titulo }: { abierta: boolean
         {titulo && <h2 className="mb-4 text-center text-[17px] font-semibold">{titulo}</h2>}
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
 
@@ -220,8 +223,8 @@ export function Dialogo({
   children?: ReactNode
 }) {
   if (!abierto) return null
-  return (
-    <div className="anim-aparecer fixed inset-0 z-[60] flex items-center justify-center bg-black/30 px-8">
+  return createPortal(
+    <div className="anim-aparecer fixed inset-0 z-[60] flex items-center justify-center bg-black/30 px-8 text-[#111]">
       <div className="anim-suave w-full max-w-sm rounded-[24px] bg-white p-6 text-center shadow-xl">
         <h2 className="text-[18px] font-bold">{titulo}</h2>
         {texto && <p className="mt-2 text-[15px] leading-snug text-gris">{texto}</p>}
@@ -241,7 +244,8 @@ export function Dialogo({
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
 
