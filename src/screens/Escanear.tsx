@@ -3,7 +3,18 @@ import { Barcode, Camera, Image as ImageIcon, Loader2, ScanLine, X, Zap, ZapOff 
 import { useNav } from '../nav'
 import { registrarFoto } from '../lib/analisis'
 import { capturarVideo } from '../lib/imagen'
-import { buscarCodigo, type ProductoOFF } from '../lib/openfoodfacts'
+import { buscarCodigo, cantidadPropuesta, type ProductoOFF } from '../lib/openfoodfacts'
+
+/** Botones rápidos de cantidad: envase entero, ración del fabricante y valores típicos */
+function opcionesCantidad(p: ProductoOFF): { texto: string; valor: number }[] {
+  const u = p.unidad
+  const lista: { texto: string; valor: number }[] = []
+  if (p.envase) lista.push({ texto: `Envase (${entero(p.envase)} ${u})`, valor: p.envase })
+  if (p.racion && p.racion !== p.envase && p.racion !== 100) lista.push({ texto: `Ración (${entero(p.racion)} ${u})`, valor: p.racion })
+  const tipicos = u === 'ml' ? [100, 200, 250, 330, 500] : [30, 50, 100, 150, 250]
+  for (const v of tipicos) if (!lista.some((o) => o.valor === v)) lista.push({ texto: `${v} ${u}`, valor: v })
+  return lista.slice(0, 6)
+}
 import { db } from '../db'
 import { claveDia } from '../lib/fechas'
 import { BotonPrincipal, Hoja } from '../components/ui'
@@ -64,7 +75,7 @@ export default function Escanear({ modoInicial = 'foto' }: { modoInicial?: Modo 
       const p = await buscarCodigo(codigo)
       if (p) {
         setProducto(p)
-        setGramos('100')
+        setGramos(String(cantidadPropuesta(p)))
       } else {
         setErrorBarras(`No encontramos el código ${codigo} en Open Food Facts.`)
         setTimeout(() => (ultimoCodigo.current = null), 2500)
@@ -152,7 +163,7 @@ export default function Escanear({ modoInicial = 'foto' }: { modoInicial?: Modo 
       items: [
         {
           nombre: producto.nombre,
-          cantidad: `${entero(g)} g`,
+          cantidad: `${entero(g)} ${producto.unidad}`,
           kcal: Math.round(producto.kcal * f),
           proteina: Math.round(producto.proteina * f * 10) / 10,
           carbohidratos: Math.round(producto.carbohidratos * f * 10) / 10,
@@ -255,7 +266,10 @@ export default function Escanear({ modoInicial = 'foto' }: { modoInicial?: Modo 
               <div className="min-w-0">
                 <p className="truncate text-[17px] font-semibold">{producto.nombre}</p>
                 {producto.marca && <p className="text-[14px] text-gris">{producto.marca}</p>}
-                <p className="tabular text-[13px] text-gris">{entero(producto.kcal)} kcal por 100 g</p>
+                <p className="tabular text-[13px] text-gris">
+                  {entero(producto.kcal)} kcal por 100 {producto.unidad}
+                  {producto.envase ? ` · envase de ${entero(producto.envase)} ${producto.unidad}` : ''}
+                </p>
               </div>
             </div>
             <div className="mt-5 flex items-center gap-2 rounded-2xl bg-black/[.04] px-4">
@@ -264,19 +278,26 @@ export default function Escanear({ modoInicial = 'foto' }: { modoInicial?: Modo 
                 value={gramos}
                 onChange={(e) => setGramos(e.target.value.replace(/[^\d.,]/g, ''))}
                 className="tabular h-14 w-full bg-transparent text-[24px] font-bold outline-none"
+                aria-label="Cantidad"
               />
-              <span className="text-[17px] text-gris">gramos</span>
+              <span className="text-[17px] text-gris">{producto.unidad === 'ml' ? 'ml' : 'gramos'}</span>
             </div>
-            <div className="mt-2 flex gap-2">
-              {[30, 50, 100, 150, 250].map((g) => (
-                <button key={g} type="button" onClick={() => setGramos(String(g))} className="presionable h-9 flex-1 rounded-full bg-[#F4F4F6] text-[14px] font-semibold">
-                  {g} g
+            <div className="mt-2 flex flex-wrap gap-2">
+              {opcionesCantidad(producto).map((o) => (
+                <button
+                  key={o.texto}
+                  type="button"
+                  onClick={() => setGramos(String(o.valor))}
+                  className={`presionable h-9 grow rounded-full px-3 text-[14px] font-semibold ${Number(gramos.replace(',', '.')) === o.valor ? 'bg-black text-white' : 'bg-[#F4F4F6]'}`}
+                >
+                  {o.texto}
                 </button>
               ))}
             </div>
-            <p className="tabular mt-4 text-center text-[15px] text-gris">
-              ≈ {entero((producto.kcal * (Number(gramos.replace(',', '.')) || 0)) / 100)} kcal
+            <p className="tabular mt-5 text-center text-[32px] font-extrabold leading-none">
+              {entero((producto.kcal * (Number(gramos.replace(',', '.')) || 0)) / 100)} <span className="text-[17px] font-semibold text-gris">kcal</span>
             </p>
+            <p className="mt-1 text-center text-[12px] text-gris">Datos de Open Food Facts. Si no coinciden con la etiqueta, podrás corregirlos después.</p>
             <BotonPrincipal className="mt-4" onClick={guardarProducto}>
               Añadir
             </BotonPrincipal>
