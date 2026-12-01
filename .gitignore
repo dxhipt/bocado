@@ -1,0 +1,9 @@
+node_modules
+dist
+dev-dist
+*.local
+*.tsbuildinfo
+.DS_Store
+.claude/
+# Captura de otra app: solo como referencia local, no se publica
+referencia/
