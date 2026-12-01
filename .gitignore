@@ -7,3 +7,4 @@ dev-dist
 .claude/
 # Captura de otra app: solo como referencia local, no se publica
 referencia/
+webkit.png
