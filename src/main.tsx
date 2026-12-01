@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { registerSW } from 'virtual:pwa-register'
 import './index.css'
 import App from './App'
+import { LimiteErrores } from './components/Fallo'
 import { pedirAlmacenamientoPersistente } from './db'
 
 registerSW({ immediate: true })
@@ -14,6 +15,8 @@ if (import.meta.env.DEV && new URLSearchParams(location.search).has('demo')) {
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <LimiteErrores>
+      <App />
+    </LimiteErrores>
   </StrictMode>,
 )
