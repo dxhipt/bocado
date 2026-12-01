@@ -7,7 +7,7 @@ import { useNav } from '../nav'
 import { Anillo, COLOR, Hoja, IconoMacro, Logo, NOMBRE_MACRO, Tarjeta, type Macro } from '../components/ui'
 import { IconoEjercicio, TarjetaComida, TarjetaEjercicio } from '../components/TarjetasRegistro'
 import { INICIALES_DIA, claveDia, desdeClave, lunesDe, sumarDias, fechaLarga } from '../lib/fechas'
-import { calcularRachas, estadoDia, kcalQuemadas, objetivoDia, totalesDia } from '../lib/totales'
+import { calcularRachas, estadoDia, inicioHistorial, kcalQuemadas, leerDiasConRegistro, objetivoDia, totalesDia } from '../lib/totales'
 import { entero } from '../lib/formato'
 import { NOMBRE_INTENSIDAD } from '../lib/ejercicio'
 
@@ -25,10 +25,8 @@ export default function Inicio() {
   const comidasSemana = useLiveQuery(() => db.comidas.where('fecha').between(desde, hasta, true, true).toArray(), [desde, hasta]) ?? []
   const ejerciciosSemana = useLiveQuery(() => db.ejercicios.where('fecha').between(desde, hasta, true, true).toArray(), [desde, hasta]) ?? []
   const agua = useLiveQuery(() => db.agua.get(dia), [dia])
-  const diasConRegistro = useLiveQuery(async () => {
-    const [a, b] = await Promise.all([db.comidas.orderBy('fecha').uniqueKeys(), db.ejercicios.orderBy('fecha').uniqueKeys()])
-    return new Set([...a, ...b].map(String))
-  }, [])
+  const creado = perfil?.creado
+  const diasConRegistro = useLiveQuery(async () => (creado ? leerDiasConRegistro(inicioHistorial(creado)) : undefined), [creado])
 
   const racha = useMemo(() => (diasConRegistro ? calcularRachas(diasConRegistro).actual : 0), [diasConRegistro])
 

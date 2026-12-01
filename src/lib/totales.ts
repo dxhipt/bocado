@@ -1,4 +1,4 @@
-import type { Comida, Ejercicio, Ingrediente, Metas } from '../db'
+import { db, type Comida, type Ejercicio, type Ingrediente, type Metas } from '../db'
 import { claveDia, desdeClave, sumarDias } from './fechas'
 
 export interface Totales {
@@ -64,6 +64,28 @@ export function estadoDia(kcal: number, objetivo: number, hayRegistros: boolean)
   if (kcal > objetivo * 1.1) return 'pasado'
   if (kcal >= objetivo * 0.9) return 'ok'
   return 'bajo'
+}
+
+/**
+ * Días con algo registrado desde `inicio` hasta hoy.
+ * Usa count() por día en vez de orderBy().uniqueKeys(): Safari en iOS falla al abrir
+ * cursores de IndexedDB ("UnknownError: Unable to open cursor") y count() no los usa.
+ */
+export async function leerDiasConRegistro(inicio: Date, hoy: Date = new Date()): Promise<Set<string>> {
+  const claves: string[] = []
+  for (let d = new Date(inicio.getFullYear(), inicio.getMonth(), inicio.getDate()); claveDia(d) <= claveDia(hoy); d = sumarDias(d, 1)) claves.push(claveDia(d))
+  const conteos = await Promise.all(
+    claves.map(async (k) => (await db.comidas.where('fecha').equals(k).count()) + (await db.ejercicios.where('fecha').equals(k).count())),
+  )
+  return new Set(claves.filter((_, i) => conteos[i] > 0))
+}
+
+/** Desde cuándo buscar registros: un mes antes de crear el perfil (por si se importan datos antiguos), máx. 3 años */
+export function inicioHistorial(creado: number): Date {
+  const hoy = new Date()
+  const desde = sumarDias(new Date(creado), -30)
+  const tope = sumarDias(hoy, -365 * 3)
+  return desde < tope ? tope : desde
 }
 
 /** Días con algo registrado → racha actual y mejor racha */

@@ -9,7 +9,7 @@ import { BotonPrincipal, Segmentos, Tarjeta, COLOR } from '../components/ui'
 import { DIAS_CORTOS, MESES, claveDia, desdeClave, lunesDe, sumarDias } from '../lib/fechas'
 import { decimal, entero } from '../lib/formato'
 import { imc } from '../lib/plan'
-import { calcularRachas, kcalQuemadas, objetivoDia, totalesDia } from '../lib/totales'
+import { calcularRachas, inicioHistorial, kcalQuemadas, leerDiasConRegistro, objetivoDia, totalesDia } from '../lib/totales'
 
 type Rango = '90' | '180' | '365' | 'todo'
 
@@ -20,16 +20,15 @@ export default function Progreso() {
   const [rango, setRango] = useState<Rango>('90')
   const [semanaAtras, setSemanaAtras] = useState<'esta' | 'pasada'>('esta')
 
-  const pesos = useLiveQuery(() => db.pesos.orderBy('hora').toArray(), []) ?? []
+  // Sin orderBy (evita cursores en Safari de iOS): se ordena en memoria
+  const pesos = useLiveQuery(async () => (await db.pesos.toArray()).sort((a, b) => a.hora - b.hora), []) ?? []
   const lunes = sumarDias(lunesDe(new Date()), semanaAtras === 'esta' ? 0 : -7)
   const desde = claveDia(lunes)
   const hasta = claveDia(sumarDias(lunes, 6))
   const comidas = useLiveQuery(() => db.comidas.where('fecha').between(desde, hasta, true, true).toArray(), [desde, hasta]) ?? []
   const ejercicios = useLiveQuery(() => db.ejercicios.where('fecha').between(desde, hasta, true, true).toArray(), [desde, hasta]) ?? []
-  const diasConRegistro = useLiveQuery(async () => {
-    const [a, b] = await Promise.all([db.comidas.orderBy('fecha').uniqueKeys(), db.ejercicios.orderBy('fecha').uniqueKeys()])
-    return new Set([...a, ...b].map(String))
-  }, [])
+  const creado = perfil?.creado
+  const diasConRegistro = useLiveQuery(async () => (creado ? leerDiasConRegistro(inicioHistorial(creado)) : undefined), [creado])
   const rachas = useMemo(() => (diasConRegistro ? calcularRachas(diasConRegistro) : { actual: 0, mejor: 0 }), [diasConRegistro])
 
   const datosPeso = useMemo(() => {

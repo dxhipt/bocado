@@ -5,6 +5,18 @@ import { webkit, devices } from 'playwright'
 const url = process.argv[2] ?? 'http://localhost:5173/'
 const browser = await webkit.launch()
 const page = await browser.newPage({ ...devices['iPhone 13'] })
+// Simula el fallo de Safari en iOS: abrir cualquier cursor de IndexedDB lanza UnknownError
+await page.addInitScript(() => {
+  const romper = (proto, metodo) => {
+    proto[metodo] = function () {
+      throw new DOMException('Unable to open cursor', 'UnknownError')
+    }
+  }
+  romper(IDBObjectStore.prototype, 'openCursor')
+  romper(IDBObjectStore.prototype, 'openKeyCursor')
+  romper(IDBIndex.prototype, 'openCursor')
+  romper(IDBIndex.prototype, 'openKeyCursor')
+})
 page.on('console', (m) => (m.type() === 'error' || m.type() === 'warning') && console.log(`[consola ${m.type()}]`, m.text()))
 page.on('pageerror', (e) => console.log('[ERROR DE PÁGINA]', e.message, '\n', e.stack))
 
@@ -31,5 +43,11 @@ console.log('--- Plan ---\n', (await page.innerText('body')).slice(0, 200))
 await pulsar('Empezar')
 await page.waitForTimeout(2500)
 console.log('--- Tras Empezar ---\n', (await page.innerText('body')).slice(0, 300) || '(PANTALLA VACÍA)')
+await pulsar('Progreso')
+await page.waitForTimeout(2000)
+console.log('--- Progreso ---\n', (await page.innerText('body')).slice(0, 200))
+await pulsar('Ajustes')
+await page.waitForTimeout(1000)
+console.log('--- Ajustes ---\n', (await page.innerText('body')).slice(0, 120))
 await page.screenshot({ path: process.env.CAPTURA ?? 'webkit.png' })
 await browser.close()
