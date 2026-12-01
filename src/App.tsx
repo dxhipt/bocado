@@ -5,6 +5,7 @@ import { NavContext, type Nav, type Pestana, type Ruta } from './nav'
 import { Aviso, Hoja } from './components/ui'
 import { claveDia } from './lib/fechas'
 import { reanudarPendientes } from './lib/analisis'
+import { tieneClave } from './lib/ia'
 import Onboarding from './screens/Onboarding'
 import Inicio from './screens/Inicio'
 const Progreso = lazy(() => import('./screens/Progreso'))
@@ -62,7 +63,7 @@ export default function App() {
 
   const elegir = (accion: 'foto' | 'describir' | 'ejercicio' | 'peso') => {
     setMenu(false)
-    if ((accion === 'foto' || accion === 'describir') && !ajustes.apiKey) return nav.abrir({ tipo: 'sinClave' })
+    if ((accion === 'foto' || accion === 'describir') && !tieneClave(ajustes)) return nav.abrir({ tipo: 'sinClave' })
     if (accion === 'foto') nav.abrir({ tipo: 'escanear' })
     if (accion === 'describir') nav.abrir({ tipo: 'describir' })
     if (accion === 'ejercicio') nav.abrir({ tipo: 'ejercicio' })

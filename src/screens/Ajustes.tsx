@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Download, Eye, EyeOff, Upload, Trash2, RefreshCw } from 'lucide-react'
-import { AJUSTES_INICIALES, db, guardarAjustes, MODELO_POR_DEFECTO } from '../db'
+import { useRef, useState, type ReactNode } from 'react'
+import { Download, Upload, Trash2, RefreshCw } from 'lucide-react'
+import { AJUSTES_INICIALES, db, guardarAjustes } from '../db'
+import { AjustesIA } from '../components/AjustesIA'
 import { useAjustesCargados, usePerfil } from '../hooks'
 import { useNav } from '../nav'
 import { Dialogo, Interruptor, Segmentos, Tarjeta } from '../components/ui'
@@ -12,20 +13,11 @@ import { edadDesde, claveDia } from '../lib/fechas'
 import { metasDePlan, planDePerfil } from '../lib/perfil'
 import { borrarTodo, descargar, exportar, importar } from '../lib/backup'
 
-const MODELOS = [
-  { id: 'claude-sonnet-5-5', texto: 'Sonnet 5.5', nota: 'Recomendado' },
-  { id: 'claude-opus-5-5', texto: 'Opus 5.5', nota: 'Más preciso, más caro' },
-  { id: 'claude-haiku-5-5', texto: 'Haiku 5.5', nota: 'Más rápido y barato' },
-]
-
 export default function Ajustes() {
   const nav = useNav()
   const perfil = usePerfil()
   const cargados = useAjustesCargados()
   const ajustes = cargados ?? AJUSTES_INICIALES
-  const [clave, setClave] = useState('')
-  const [verClave, setVerClave] = useState(false)
-  const [modelo, setModelo] = useState('')
   const [editarAgua, setEditarAgua] = useState<'objetivo' | 'vaso' | null>(null)
   const [conFotos, setConFotos] = useState(true)
   const [conClave, setConClave] = useState(false)
@@ -33,33 +25,9 @@ export default function Ajustes() {
   const [confirmarBorrar, setConfirmarBorrar] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const inputImportar = useRef<HTMLInputElement>(null)
-  const cargado = useRef(false)
-
-  useEffect(() => {
-    if (!cargado.current && cargados) {
-      setClave(cargados.apiKey)
-      setModelo(cargados.modelo)
-      cargado.current = true
-    }
-  }, [cargados])
 
   if (!perfil) return null
   const plan = planDePerfil(perfil)
-
-  const guardarClave = async () => {
-    const limpia = clave.trim()
-    if (limpia === ajustes.apiKey) return
-    await guardarAjustes({ apiKey: limpia })
-    nav.aviso(limpia ? 'Clave guardada en este iPhone' : 'Clave eliminada')
-  }
-  const guardarModelo = async (m: string) => {
-    const limpio = m.trim() || MODELO_POR_DEFECTO
-    setModelo(limpio)
-    if (limpio !== ajustes.modelo) {
-      await guardarAjustes({ modelo: limpio })
-      nav.aviso('Modelo guardado')
-    }
-  }
 
   return (
     <div className="scroll h-full" style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 120px)' }}>
@@ -116,52 +84,7 @@ export default function Ajustes() {
         </Seccion>
 
         <Seccion titulo="IA">
-          <Tarjeta className="p-5">
-            <label className="block text-[14px] font-medium text-[#555]">Clave de API de Anthropic</label>
-            <div className="mt-2 flex items-center gap-2 rounded-2xl bg-[#F4F4F6] pl-4 pr-1">
-              <input
-                type={verClave ? 'text' : 'password'}
-                value={clave}
-                onChange={(e) => setClave(e.target.value)}
-                onBlur={guardarClave}
-                placeholder="sk-ant-…"
-                autoComplete="off"
-                autoCapitalize="off"
-                autoCorrect="off"
-                spellCheck={false}
-                className="h-12 min-w-0 flex-1 bg-transparent font-mono text-[16px] outline-none"
-              />
-              <button type="button" aria-label={verClave ? 'Ocultar' : 'Mostrar'} onClick={() => setVerClave(!verClave)} className="flex h-11 w-11 items-center justify-center text-gris">
-                {verClave ? <EyeOff size={20} /> : <Eye size={20} />}
-              </button>
-            </div>
-            <p className="mt-2 text-[12px] leading-snug text-gris">Consíguela en console.anthropic.com → API Keys. Se guarda solo en este iPhone. El uso de la API se paga aparte de la suscripción de Claude.</p>
-
-            <label className="mt-5 block text-[14px] font-medium text-[#555]">Modelo</label>
-            <div className="mt-2 flex flex-col gap-2">
-              {MODELOS.map((m) => (
-                <button
-                  key={m.id}
-                  type="button"
-                  onClick={() => guardarModelo(m.id)}
-                  className={`flex h-12 items-center justify-between rounded-2xl px-4 text-left transition-colors ${modelo === m.id ? 'bg-black text-white' : 'bg-[#F4F4F6]'}`}
-                >
-                  <span className="text-[15px] font-semibold">{m.texto}</span>
-                  <span className={`text-[12px] ${modelo === m.id ? 'text-white/70' : 'text-gris'}`}>{m.nota}</span>
-                </button>
-              ))}
-              <input
-                value={modelo}
-                onChange={(e) => setModelo(e.target.value)}
-                onBlur={() => guardarModelo(modelo)}
-                autoCapitalize="off"
-                autoCorrect="off"
-                spellCheck={false}
-                className="h-11 rounded-2xl border border-black/[.06] px-4 font-mono text-[16px] text-[#555] outline-none"
-                aria-label="ID del modelo"
-              />
-            </div>
-          </Tarjeta>
+          {cargados && <AjustesIA ajustes={cargados} aviso={nav.aviso} />}
         </Seccion>
 
         <Seccion titulo="Ejercicio">
@@ -191,7 +114,7 @@ export default function Ajustes() {
               <Interruptor activo={conFotos} onCambio={setConFotos} />
             </div>
             <div className="mt-3 flex items-center justify-between">
-              <span className="text-[15px]">Incluir clave de API</span>
+              <span className="text-[15px]">Incluir claves de API</span>
               <Interruptor activo={conClave} onCambio={setConClave} />
             </div>
             <div className="mt-4 grid grid-cols-2 gap-2">

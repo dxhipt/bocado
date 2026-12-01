@@ -48,8 +48,7 @@ export default function DetalleComida({ id }: { id: number }) {
     setEnviando(true)
     setErrorCorreccion(null)
     try {
-      const { apiKey, modelo } = await obtenerAjustes()
-      const r = await corregirAnalisis(apiKey, modelo, { nombre: comida.nombre, items: comida.items }, textoCorreccion.trim(), comida.origen === 'foto' ? comida.foto : undefined, comida.descripcion)
+      const r = await corregirAnalisis(await obtenerAjustes(), { nombre: comida.nombre, items: comida.items }, textoCorreccion.trim(), comida.origen === 'foto' ? comida.foto : undefined, comida.descripcion)
       if (!r.es_comida) throw new ErrorIA(r.nota || 'La IA dice que eso no es comida.')
       await actualizar({ nombre: r.nombre, items: r.items, confianza: r.confianza, nota: r.nota })
       setCorrigiendo(false)

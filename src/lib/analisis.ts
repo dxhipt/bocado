@@ -48,8 +48,8 @@ export async function ejecutarAnalisis(id: number) {
   await db.comidas.update(id, { estado: 'analizando', error: undefined })
   const parar = animarProgreso(id)
   try {
-    const { apiKey, modelo } = await obtenerAjustes()
-    const r = comida.foto ? await analizarFoto(apiKey, modelo, comida.foto) : await analizarTexto(apiKey, modelo, comida.descripcion ?? '')
+    const config = await obtenerAjustes()
+    const r = comida.foto ? await analizarFoto(config, comida.foto) : await analizarTexto(config, comida.descripcion ?? '')
     progreso.set(id, 100)
     avisar()
     await db.comidas.update(id, aplicar(r))
@@ -82,8 +82,7 @@ export async function registrarFoto(origen: Blob | string): Promise<number> {
 
 /** Analiza una descripción y devuelve el id cuando termina (lanza ErrorIA si falla) */
 export async function registrarTexto(descripcion: string, fecha = claveDia()): Promise<number> {
-  const { apiKey, modelo } = await obtenerAjustes()
-  const r = await analizarTexto(apiKey, modelo, descripcion)
+  const r = await analizarTexto(await obtenerAjustes(), descripcion)
   if (!r.es_comida) throw new ErrorIA(r.nota || 'Eso no parece comida. Prueba a describirlo de otra forma.', false)
   const ahora = Date.now()
   return (await db.comidas.add({

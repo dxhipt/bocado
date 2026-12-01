@@ -26,10 +26,15 @@ export interface Perfil {
   creado: number
 }
 
+export type Proveedor = 'gemini' | 'claude'
+
 export interface Ajustes {
   id: 1
-  apiKey: string
-  modelo: string
+  proveedor: Proveedor
+  apiKey: string // Claude (Anthropic)
+  modelo: string // Claude
+  geminiKey: string
+  geminiModelo: string
   aguaObjetivoMl: number
   vasoMl: number
   sumarEjercicio: boolean
@@ -91,11 +96,15 @@ export interface Agua {
 }
 
 export const MODELO_POR_DEFECTO = 'claude-sonnet-5-5'
+export const MODELO_GEMINI_POR_DEFECTO = 'gemini-3.5-flash-lite'
 
 export const AJUSTES_INICIALES: Ajustes = {
   id: 1,
+  proveedor: 'gemini',
   apiKey: '',
   modelo: MODELO_POR_DEFECTO,
+  geminiKey: '',
+  geminiModelo: MODELO_GEMINI_POR_DEFECTO,
   aguaObjetivoMl: 2000,
   vasoMl: 250,
   sumarEjercicio: false,
@@ -119,8 +128,15 @@ db.version(1).stores({
   agua: 'fecha',
 })
 
+/** Rellena valores por defecto. Quien ya tenía clave de Claude (antes de existir Gemini) sigue con Claude. */
+export function normalizarAjustes(guardados?: Partial<Ajustes>): Ajustes {
+  const a = { ...AJUSTES_INICIALES, ...(guardados ?? {}) }
+  if (!guardados?.proveedor && guardados?.apiKey) a.proveedor = 'claude'
+  return a
+}
+
 export async function obtenerAjustes(): Promise<Ajustes> {
-  return { ...AJUSTES_INICIALES, ...((await db.ajustes.get(1)) ?? {}) }
+  return normalizarAjustes(await db.ajustes.get(1))
 }
 
 export async function guardarAjustes(cambios: Partial<Ajustes>) {

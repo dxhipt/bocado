@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { AJUSTES_INICIALES, db, type Ajustes, type Perfil } from './db'
+import { AJUSTES_INICIALES, db, normalizarAjustes, type Ajustes, type Perfil } from './db'
 
 /** undefined = cargando, null = no existe */
 export function usePerfil(): Perfil | null | undefined {
@@ -8,7 +8,7 @@ export function usePerfil(): Perfil | null | undefined {
 
 /** undefined mientras carga */
 export function useAjustesCargados(): Ajustes | undefined {
-  return useLiveQuery(async () => ({ ...AJUSTES_INICIALES, ...((await db.ajustes.get(1)) ?? {}) }), [])
+  return useLiveQuery(async () => normalizarAjustes(await db.ajustes.get(1)), [])
 }
 
 export function useAjustes(): Ajustes {

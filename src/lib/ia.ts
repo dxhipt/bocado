@@ -1,7 +1,7 @@
-import Anthropic from '@anthropic-ai/sdk'
-import type { BetaContentBlockParam, BetaMessage } from '@anthropic-ai/sdk/resources/beta/messages/messages'
-import type { Ingrediente, Intensidad } from '../db'
-import { base64DeDataUrl } from './imagen'
+import type { Ajustes, Ingrediente, Intensidad } from '../db'
+import { ErrorIA, type Parte } from './ia-tipos'
+
+export { ErrorIA, type Parte }
 
 export interface ResultadoComida {
   es_comida: boolean
@@ -18,17 +18,16 @@ export interface ResultadoEjercicio {
   kcal: number
 }
 
-/** Error con mensaje ya listo para mostrar al usuario */
-export class ErrorIA extends Error {
-  reintentable: boolean
-  constructor(mensaje: string, reintentable = true) {
-    super(mensaje)
-    this.reintentable = reintentable
-  }
+/** Lo que necesita la IA de los ajustes */
+export type ConfigIA = Pick<Ajustes, 'proveedor' | 'apiKey' | 'modelo' | 'geminiKey' | 'geminiModelo'>
+
+export function claveActiva(a: ConfigIA): string {
+  return a.proveedor === 'gemini' ? a.geminiKey : a.apiKey
 }
 
-// Modelos que aceptan el reintento automático en otro modelo si el primero rechaza la petición
-const ADMITEN_FALLBACK = new Set(['claude-fable-5-2', 'claude-fable-5-1', 'claude-opus-5-5', 'claude-opus-5', 'claude-sonnet-5-5'])
+export function tieneClave(a: ConfigIA): boolean {
+  return !!claveActiva(a).trim()
+}
 
 const ESQUEMA_COMIDA = {
   type: 'object',
@@ -85,50 +84,16 @@ Cómo trabajar:
 
 const SISTEMA_EJERCICIO = `Estimas las calorías quemadas en una actividad física descrita por el usuario. Usa valores MET del Compendium of Physical Activities, el peso indicado y la duración. Si no se indica la duración, supón una razonable. Responde en español de España.`
 
-function cliente(apiKey: string) {
-  return new Anthropic({ apiKey, dangerouslyAllowBrowser: true, maxRetries: 2, timeout: 120_000 })
-}
-
-function traducirError(e: unknown): ErrorIA {
-  if (e instanceof ErrorIA) return e
-  if (!navigator.onLine) return new ErrorIA('Sin conexión. Revisa tu internet y vuelve a intentarlo.')
-  if (e instanceof Anthropic.AuthenticationError) return new ErrorIA('La clave de API no es válida. Revísala en Ajustes.', false)
-  if (e instanceof Anthropic.PermissionDeniedError) return new ErrorIA('Tu clave no tiene permiso para usar este modelo. Revisa la clave o el modelo en Ajustes.', false)
-  if (e instanceof Anthropic.NotFoundError) return new ErrorIA('El modelo configurado no existe. Cámbialo en Ajustes.', false)
-  if (e instanceof Anthropic.RateLimitError) return new ErrorIA('Has alcanzado el límite de uso de la API. Espera un minuto y reinténtalo.')
-  if (e instanceof Anthropic.BadRequestError) {
-    if (/credit|balance|billing/i.test(e.message)) return new ErrorIA('Tu cuenta de Anthropic no tiene saldo. Añade crédito en console.anthropic.com.', false)
-    return new ErrorIA('La API rechazó la petición. Prueba con otra foto o reinténtalo.')
-  }
-  if (e instanceof Anthropic.APIConnectionTimeoutError) return new ErrorIA('La IA ha tardado demasiado. Reinténtalo.')
-  if (e instanceof Anthropic.APIConnectionError) return new ErrorIA('No se pudo conectar con la IA. Revisa tu conexión.')
-  if (e instanceof Anthropic.InternalServerError) return new ErrorIA('El servicio de IA está saturado ahora mismo. Reinténtalo en un momento.')
-  if (e instanceof Anthropic.APIError) return new ErrorIA('Error de la IA. Reinténtalo.')
-  return new ErrorIA('No se pudo analizar. Reinténtalo.')
-}
-
-async function pedir<T>(apiKey: string, modelo: string, sistema: string, esquema: object, contenido: BetaContentBlockParam[]): Promise<T> {
-  if (!apiKey) throw new ErrorIA('Falta la clave de API. Añádela en Ajustes.', false)
-  let respuesta: BetaMessage
+async function pedir<T>(config: ConfigIA, sistema: string, esquema: object, partes: Parte[]): Promise<T> {
+  const clave = claveActiva(config).trim()
+  if (!clave) throw new ErrorIA('Falta la clave de API. Añádela en Ajustes.', false)
+  // Cada proveedor se carga solo cuando se usa
+  const texto =
+    config.proveedor === 'gemini'
+      ? await (await import('./ia-gemini')).pedirGemini(clave, config.geminiModelo, sistema, esquema, partes)
+      : await (await import('./ia-claude')).pedirClaude(clave, config.modelo, sistema, esquema, partes)
   try {
-    const fallback = ADMITEN_FALLBACK.has(modelo)
-    respuesta = await cliente(apiKey).beta.messages.create({
-      model: modelo,
-      max_tokens: 16000,
-      system: sistema,
-      output_config: { effort: 'medium', format: { type: 'json_schema', schema: esquema as Record<string, unknown> } },
-      messages: [{ role: 'user', content: contenido }],
-      ...(fallback ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const } : {}),
-    })
-  } catch (e) {
-    throw traducirError(e)
-  }
-  if (respuesta.stop_reason === 'refusal') throw new ErrorIA('La IA no ha podido analizar esto. Prueba con otra foto o descripción.')
-  if (respuesta.stop_reason === 'max_tokens') throw new ErrorIA('La respuesta de la IA salió cortada. Reinténtalo.')
-  const texto = respuesta.content.find((b) => b.type === 'text')
-  if (!texto || texto.type !== 'text') throw new ErrorIA('La IA no devolvió resultados. Reinténtalo.')
-  try {
-    return JSON.parse(texto.text) as T
+    return JSON.parse(texto) as T
   } catch {
     throw new ErrorIA('La respuesta de la IA no se pudo leer. Reinténtalo.')
   }
@@ -150,51 +115,45 @@ function limpiar(r: ResultadoComida): ResultadoComida {
   }
 }
 
-const imagen = (dataUrl: string): BetaContentBlockParam => ({
-  type: 'image',
-  source: { type: 'base64', media_type: 'image/jpeg', data: base64DeDataUrl(dataUrl) },
-})
-
-export async function analizarFoto(apiKey: string, modelo: string, foto: string): Promise<ResultadoComida> {
-  const r = await pedir<ResultadoComida>(apiKey, modelo, SISTEMA_COMIDA, ESQUEMA_COMIDA, [
-    imagen(foto),
-    { type: 'text', text: 'Analiza esta comida y desglósala en ingredientes con sus calorías y macros.' },
+export async function analizarFoto(config: ConfigIA, foto: string): Promise<ResultadoComida> {
+  const r = await pedir<ResultadoComida>(config, SISTEMA_COMIDA, ESQUEMA_COMIDA, [
+    { tipo: 'imagen', dataUrl: foto },
+    { tipo: 'texto', texto: 'Analiza esta comida y desglósala en ingredientes con sus calorías y macros.' },
   ])
   return limpiar(r)
 }
 
-export async function analizarTexto(apiKey: string, modelo: string, descripcion: string): Promise<ResultadoComida> {
-  const r = await pedir<ResultadoComida>(apiKey, modelo, SISTEMA_COMIDA, ESQUEMA_COMIDA, [
-    { type: 'text', text: `Esto es lo que he comido:\n\n${descripcion}\n\nDesglósalo en ingredientes con sus calorías y macros.` },
+export async function analizarTexto(config: ConfigIA, descripcion: string): Promise<ResultadoComida> {
+  const r = await pedir<ResultadoComida>(config, SISTEMA_COMIDA, ESQUEMA_COMIDA, [
+    { tipo: 'texto', texto: `Esto es lo que he comido:\n\n${descripcion}\n\nDesglósalo en ingredientes con sus calorías y macros.` },
   ])
   return limpiar(r)
 }
 
 export async function corregirAnalisis(
-  apiKey: string,
-  modelo: string,
+  config: ConfigIA,
   anterior: { nombre: string; items: Ingrediente[] },
   correccion: string,
   foto?: string,
   descripcion?: string,
 ): Promise<ResultadoComida> {
-  const contenido: BetaContentBlockParam[] = []
-  if (foto) contenido.push(imagen(foto))
-  contenido.push({
-    type: 'text',
-    text:
+  const partes: Parte[] = []
+  if (foto) partes.push({ tipo: 'imagen', dataUrl: foto })
+  partes.push({
+    tipo: 'texto',
+    texto:
       (descripcion ? `Descripción original de la comida: ${descripcion}\n\n` : '') +
       `Tu análisis anterior fue:\n${JSON.stringify(anterior, null, 2)}\n\n` +
       `El usuario lo corrige así: "${correccion}"\n\n` +
       'Rehaz el análisis completo teniendo en cuenta la corrección.',
   })
-  const r = await pedir<ResultadoComida>(apiKey, modelo, SISTEMA_COMIDA, ESQUEMA_COMIDA, contenido)
+  const r = await pedir<ResultadoComida>(config, SISTEMA_COMIDA, ESQUEMA_COMIDA, partes)
   return limpiar(r)
 }
 
-export async function estimarEjercicio(apiKey: string, modelo: string, descripcion: string, pesoKg: number): Promise<ResultadoEjercicio> {
-  const r = await pedir<ResultadoEjercicio>(apiKey, modelo, SISTEMA_EJERCICIO, ESQUEMA_EJERCICIO, [
-    { type: 'text', text: `Peso: ${pesoKg} kg.\nActividad: ${descripcion}` },
+export async function estimarEjercicio(config: ConfigIA, descripcion: string, pesoKg: number): Promise<ResultadoEjercicio> {
+  const r = await pedir<ResultadoEjercicio>(config, SISTEMA_EJERCICIO, ESQUEMA_EJERCICIO, [
+    { tipo: 'texto', texto: `Peso: ${pesoKg} kg.\nActividad: ${descripcion}` },
   ])
   return { ...r, kcal: Math.round(Math.max(0, r.kcal)), minutos: Math.round(Math.max(1, r.minutos)) }
 }

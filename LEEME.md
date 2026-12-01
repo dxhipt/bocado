@@ -17,19 +17,30 @@ App de calorías con IA para iPhone (PWA). Haces una foto a tu plato y la IA est
 
 Funciona sin conexión para consultar tus datos. Para analizar fotos con la IA y para buscar códigos de barras necesitas internet.
 
-## 2. Conseguir y pegar la clave de API de Anthropic
+## 2. Conectar la IA (gratis con Gemini, o Claude de pago)
 
-La IA que analiza las fotos es Claude, de Anthropic. Necesitas tu propia clave:
+Para analizar fotos y descripciones, Bocado usa una IA. Puedes elegir en **Ajustes → IA**:
 
-1. Entra en **https://console.anthropic.com** y crea una cuenta.
-   - Es **distinta de la suscripción de Claude** (Claude Pro/Max). **La API se paga aparte, según lo que uses.**
-2. Ve a **Billing** y añade saldo (con 5 € tienes para muchísimas fotos; cada análisis cuesta del orden de céntimos o menos).
-3. Ve a **API Keys** → **Create Key**, ponle un nombre (p. ej. «Bocado») y **copia la clave** (empieza por `sk-ant-`). Solo se muestra una vez.
-4. En Bocado: **Ajustes → IA → Clave de API de Anthropic**, pégala y toca fuera del campo. Verás «Clave guardada en este iPhone».
+### Opción gratuita: Gemini (Google) — la que viene por defecto
+1. Entra en **https://aistudio.google.com** con tu cuenta de Google.
+2. Pulsa **Get API key** → **Create API key**. Es gratis y **no pide tarjeta**.
+3. Copia la clave (empieza por `AIza`).
+4. En Bocado: **Ajustes → IA → Gemini · gratis**, pega la clave y toca fuera del campo. Verás «Clave guardada en este iPhone».
 
-La clave se guarda **solo en tu iPhone** (dentro de la app). No está en el código ni se sube a ningún sitio salvo a Anthropic cuando analizas una comida.
+A tener en cuenta:
+- El plan gratuito tiene **un límite de usos por minuto y por día**. Si lo alcanzas, la app te lo dice; el límite diario se renueva hacia las 9:00 (hora de España).
+- En el plan gratuito, **Google puede usar lo que envías (las fotos) para mejorar sus productos**.
+- Modelo por defecto: `gemini-3.5-flash-lite` (rápido). En Ajustes puedes elegir `gemini-4-hydrogen` (más preciso, más lento).
 
-Modelo: por defecto `claude-sonnet-5-5`. En Ajustes puedes cambiar a Opus 5.5 (más preciso, más caro) o Haiku 5.5 (más rápido y barato).
+### Opción de pago: Claude (Anthropic)
+1. Entra en **https://console.anthropic.com** y crea una cuenta. Es **distinta de la suscripción de Claude** (Pro/Max): **la API se paga aparte, según lo que uses**.
+2. Ve a **Billing** y añade saldo (cada foto cuesta del orden de céntimos o menos).
+3. Ve a **API Keys** → **Create Key** y copia la clave (empieza por `sk-ant-`). Solo se muestra una vez.
+4. En Bocado: **Ajustes → IA → Claude · de pago**, pega la clave y toca fuera del campo.
+
+Modelo por defecto: `claude-sonnet-5-5`. También puedes elegir Opus 5.5 (más preciso, más caro) o Haiku 5.5 (más barato).
+
+Las claves se guardan **solo en tu iPhone** (dentro de la app). No están en el código ni se envían a ningún sitio salvo a Google o Anthropic cuando analizas una comida.
 
 ## 3. Copias de seguridad
 

@@ -1,19 +1,36 @@
 import { Barcode, KeyRound } from 'lucide-react'
 import { useNav } from '../nav'
 import { BotonPrincipal, Cabecera, Pantalla } from '../components/ui'
+import { guardarAjustes } from '../db'
+import { useAjustes } from '../hooks'
 
 export default function SinClave() {
   const nav = useNav()
-  const pasos = [
-    <>
-      Entra en <b>console.anthropic.com</b> y crea una cuenta (es distinta de la suscripción de Claude).
-    </>,
-    <>Añade algo de saldo en «Billing». Cada foto cuesta muy poco (céntimos o menos).</>,
-    <>
-      Ve a «API Keys», pulsa <b>Create Key</b> y copia la clave (empieza por <span className="font-mono text-[13px]">sk-ant-</span>).
-    </>,
-    <>Pégala en Ajustes → IA. Se guarda solo en este iPhone.</>,
-  ]
+  const ajustes = useAjustes()
+  const gemini = ajustes.proveedor === 'gemini'
+  const pasos = gemini
+    ? [
+        <>
+          Entra en <b>aistudio.google.com</b> con tu cuenta de Google.
+        </>,
+        <>
+          Pulsa <b>Get API key</b> → <b>Create API key</b>. Es gratis y no pide tarjeta.
+        </>,
+        <>
+          Copia la clave (empieza por <span className="font-mono text-[13px]">AIza</span>).
+        </>,
+        <>Pégala en Ajustes → IA. Se guarda solo en este iPhone.</>,
+      ]
+    : [
+        <>
+          Entra en <b>console.anthropic.com</b> y crea una cuenta (es distinta de la suscripción de Claude).
+        </>,
+        <>Añade algo de saldo en «Billing». Cada foto cuesta céntimos o menos.</>,
+        <>
+          Ve a «API Keys», pulsa <b>Create Key</b> y copia la clave (empieza por <span className="font-mono text-[13px]">sk-ant-</span>).
+        </>,
+        <>Pégala en Ajustes → IA. Se guarda solo en este iPhone.</>,
+      ]
   return (
     <Pantalla desde="abajo">
       <Cabecera onAtras={nav.cerrar} />
@@ -22,7 +39,9 @@ export default function SinClave() {
           <KeyRound size={36} />
         </div>
         <h1 className="mt-5 text-center text-[26px] font-bold leading-tight tracking-tight">Conecta la IA para analizar tus comidas</h1>
-        <p className="mt-2 text-center text-[15px] text-gris">Bocado usa la IA de Anthropic (Claude). Necesitas tu propia clave de API.</p>
+        <p className="mt-2 text-center text-[15px] text-gris">
+          {gemini ? 'Con Gemini, de Google, es gratis: solo necesitas una clave.' : 'Bocado usará Claude, de Anthropic (de pago, según el uso).'}
+        </p>
         <div className="tarjeta mt-6 flex flex-col gap-4 p-5">
           {pasos.map((p, i) => (
             <div key={i} className="flex gap-3">
@@ -33,8 +52,15 @@ export default function SinClave() {
         </div>
         <button
           type="button"
+          onClick={() => guardarAjustes({ proveedor: gemini ? 'claude' : 'gemini' })}
+          className="presionable mx-auto mt-4 block text-[14px] font-semibold text-[#555] underline-offset-2"
+        >
+          {gemini ? 'Prefiero usar Claude (de pago)' : 'Prefiero usar Gemini (gratis)'}
+        </button>
+        <button
+          type="button"
           onClick={() => nav.reemplazar({ tipo: 'escanear', modo: 'barras' })}
-          className="presionable mx-auto mt-5 flex items-center gap-2 text-[15px] font-semibold text-[#555]"
+          className="presionable mx-auto mt-4 flex items-center gap-2 text-[15px] font-semibold text-[#555]"
         >
           <Barcode size={18} /> Mientras tanto, escanear un código de barras
         </button>

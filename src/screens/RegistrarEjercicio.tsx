@@ -6,7 +6,7 @@ import { db, type Intensidad, type TipoEjercicio } from '../db'
 import { BotonPrincipal, Cabecera, Pantalla, Segmentos } from '../components/ui'
 import { IconoEjercicio } from '../components/TarjetasRegistro'
 import { NOMBRE_EJERCICIO, kcalEjercicio } from '../lib/ejercicio'
-import { estimarEjercicio, ErrorIA } from '../lib/ia'
+import { estimarEjercicio, ErrorIA, tieneClave } from '../lib/ia'
 import { entero } from '../lib/formato'
 
 const TIPOS: TipoEjercicio[] = ['correr', 'caminar', 'pesas', 'bici', 'otro']
@@ -26,7 +26,7 @@ export default function RegistrarEjercicio() {
   if (!perfil) return null
   const kcal = kcalEjercicio(tipo, intensidad, minutos, perfil.pesoKg)
   const usarIA = conIA || tipo === 'otro'
-  const hayClave = !!ajustes.apiKey
+  const hayClave = tieneClave(ajustes)
 
   const guardar = async () => {
     const ahora = Date.now()
@@ -34,7 +34,7 @@ export default function RegistrarEjercicio() {
       setCargando(true)
       setError(null)
       try {
-        const r = await estimarEjercicio(ajustes.apiKey, ajustes.modelo, descripcion.trim(), perfil.pesoKg)
+        const r = await estimarEjercicio(ajustes, descripcion.trim(), perfil.pesoKg)
         await db.ejercicios.add({ fecha: nav.dia, hora: ahora, tipo: tipo === 'otro' ? 'otro' : tipo, nombre: r.nombre, intensidad: r.intensidad, minutos: r.minutos, kcal: r.kcal, descripcion: descripcion.trim() })
         nav.aviso(`Ejercicio registrado: ${entero(r.kcal)} kcal`)
         nav.cerrar()

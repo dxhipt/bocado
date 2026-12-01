@@ -28,7 +28,7 @@ export async function exportar(conFotos: boolean, incluirClave: boolean): Promis
     creada: new Date().toISOString(),
     conFotos,
     perfil,
-    ajustes: ajustes.map((a) => (incluirClave ? a : { ...a, apiKey: '' })),
+    ajustes: ajustes.map((a) => (incluirClave ? a : { ...a, apiKey: '', geminiKey: '' })),
     comidas: comidas.map((c) => (conFotos ? c : { ...c, foto: undefined, miniatura: undefined })),
     ejercicios,
     pesos,
@@ -46,11 +46,17 @@ export async function importar(archivo: File): Promise<void> {
   }
   if (datos?.app !== 'bocado') throw new Error('Este archivo no es una copia de Bocado.')
   await db.transaction('rw', [db.perfil, db.ajustes, db.comidas, db.ejercicios, db.pesos, db.agua], async () => {
-    const claveActual = (await db.ajustes.get(1))?.apiKey ?? ''
+    const actuales = await db.ajustes.get(1)
     await Promise.all([db.perfil.clear(), db.ajustes.clear(), db.comidas.clear(), db.ejercicios.clear(), db.pesos.clear(), db.agua.clear()])
     await db.perfil.bulkPut(datos.perfil as never[])
-    // Si la copia no trae clave, conservamos la que ya hay en este iPhone
-    await db.ajustes.bulkPut((datos.ajustes as { apiKey?: string }[]).map((a) => ({ ...a, apiKey: a.apiKey || claveActual })) as never[])
+    // Si la copia no trae claves, conservamos las que ya hay en este iPhone
+    await db.ajustes.bulkPut(
+      (datos.ajustes as { apiKey?: string; geminiKey?: string }[]).map((a) => ({
+        ...a,
+        apiKey: a.apiKey || actuales?.apiKey || '',
+        geminiKey: a.geminiKey || actuales?.geminiKey || '',
+      })) as never[],
+    )
     await db.comidas.bulkPut(datos.comidas as never[])
     await db.ejercicios.bulkPut(datos.ejercicios as never[])
     await db.pesos.bulkPut(datos.pesos as never[])
