@@ -116,3 +116,12 @@ Datos de ejemplo (solo en desarrollo, con un perfil ya creado): abre `http://loc
 6. Cuando termine (marca verde), tu app estará en **https://TU-USUARIO.github.io/bocado/**.
 
 Si llamas al repositorio de otra forma, la dirección cambia en consecuencia (el workflow ajusta la ruta solo).
+
+## Recetas
+
+En la pestaña **Recetas** → **Crear una receta**:
+1. Escribe lo que tienes, haz una foto de los ingredientes, o las dos cosas.
+2. Revisa los ingredientes que ha reconocido (puedes quitar o añadir) y elige los condimentos o extras que te sugiere para que quede más rico y saludable. Indica las raciones y alguna preferencia si quieres («al horno», «sin gluten»…).
+3. Te prepara la receta con cantidades, pasos, tiempos y calorías por ración. Pulsa **Cocinar paso a paso** para seguirla paso a paso con temporizador, **Otra idea** si quieres otra propuesta, o **Guardar receta**.
+
+Las recetas guardadas aparecen en **Mis recetas**. Desde una receta puedes volver a cocinarla o pulsar **Me he comido una ración** para registrarla en Inicio. Usa la misma IA y la misma clave que el análisis de comidas.

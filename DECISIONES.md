@@ -45,3 +45,11 @@ Decisiones importantes tomadas durante el desarrollo de Bocado.
 ## Publicación
 
 - GitHub Pages con GitHub Actions (`.github/workflows/deploy.yml`). El workflow pasa `BASE_PATH=/<repositorio>/` a Vite y ejecuta los tests antes de publicar.
+
+## Recetas
+
+- Pestaña propia (Inicio / Progreso / Recetas / Ajustes). Flujo en tres pasos: lo que tienes (texto y/o foto) → la IA reconoce los ingredientes y sugiere 4–8 condimentos o extras saludables, que el usuario elige → la IA crea la receta (raciones, tiempo, dificultad, ingredientes con cantidades, pasos con minutos, nutrición por ración y un consejo).
+- Dos llamadas a la IA (`identificarIngredientes` y `crearReceta` en `src/lib/ia.ts`) con salida JSON por esquema, igual que las comidas; funcionan con Gemini y con Claude.
+- «Cocinar paso a paso»: un paso por pantalla con letra grande, temporizador cuando el paso tiene minutos (vibra al acabar, si el móvil lo permite) y la pantalla se mantiene encendida con la Wake Lock API si está disponible.
+- Las recetas se guardan en la tabla `recetas` (Dexie versión 2; las tablas anteriores no cambian) y entran en la copia de seguridad. «Me he comido una ración» registra una comida con la nutrición por ración.
+- La lista de recetas se lee con `toArray()` y se ordena en memoria (sin cursores, por el fallo de Safari en iOS).

@@ -59,7 +59,7 @@ export interface Comida {
   items: Ingrediente[]
   raciones: number
   estado: EstadoAnalisis
-  origen: 'foto' | 'texto' | 'barras'
+  origen: 'foto' | 'texto' | 'barras' | 'receta'
   foto?: string // data URL JPEG (máx. 1568 px)
   miniatura?: string // data URL JPEG (~400 px)
   descripcion?: string
@@ -95,7 +95,25 @@ export interface Agua {
   ml: number
 }
 
-export const MODELO_POR_DEFECTO = 'claude-sonnet-5-5'
+export type Dificultad = 'facil' | 'media' | 'dificil'
+
+export interface Receta {
+  id?: number
+  creada: number
+  titulo: string
+  emoji: string
+  descripcion: string
+  raciones: number
+  minutos: number
+  dificultad: Dificultad
+  ingredientes: { nombre: string; cantidad: string }[]
+  pasos: { texto: string; minutos: number }[]
+  nutricion: { kcal: number; proteina: number; carbohidratos: number; grasas: number } // por ración
+  consejo: string
+  miniatura?: string // foto de los ingredientes, si se escanearon
+}
+
+export const MODELO_POR_DEFECTO ='claude-sonnet-5-5'
 export const MODELO_GEMINI_POR_DEFECTO = 'gemini-3.5-flash-lite'
 
 export const AJUSTES_INICIALES: Ajustes = {
@@ -117,6 +135,7 @@ export const db = new Dexie('bocado') as Dexie & {
   ejercicios: EntityTable<Ejercicio, 'id'>
   pesos: EntityTable<Peso, 'id'>
   agua: EntityTable<Agua, 'fecha'>
+  recetas: EntityTable<Receta, 'id'>
 }
 
 db.version(1).stores({
@@ -126,6 +145,11 @@ db.version(1).stores({
   ejercicios: '++id, fecha, hora',
   pesos: '++id, fecha, hora',
   agua: 'fecha',
+})
+
+// v2: recetas guardadas (las tablas anteriores no cambian)
+db.version(2).stores({
+  recetas: '++id, creada',
 })
 
 /** Rellena valores por defecto. Quien ya tenía clave de Claude (antes de existir Gemini) sigue con Claude. */

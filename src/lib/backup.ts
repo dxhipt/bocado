@@ -11,16 +11,18 @@ export interface Copia {
   ejercicios: unknown[]
   pesos: unknown[]
   agua: unknown[]
+  recetas?: unknown[] // desde la versión con recetas (las copias antiguas no lo traen)
 }
 
 export async function exportar(conFotos: boolean, incluirClave: boolean): Promise<Blob> {
-  const [perfil, ajustes, comidas, ejercicios, pesos, agua] = await Promise.all([
+  const [perfil, ajustes, comidas, ejercicios, pesos, agua, recetas] = await Promise.all([
     db.perfil.toArray(),
     db.ajustes.toArray(),
     db.comidas.toArray(),
     db.ejercicios.toArray(),
     db.pesos.toArray(),
     db.agua.toArray(),
+    db.recetas.toArray(),
   ])
   const copia: Copia = {
     app: 'bocado',
@@ -33,6 +35,7 @@ export async function exportar(conFotos: boolean, incluirClave: boolean): Promis
     ejercicios,
     pesos,
     agua,
+    recetas: recetas.map((r) => (conFotos ? r : { ...r, miniatura: undefined })),
   }
   return new Blob([JSON.stringify(copia)], { type: 'application/json' })
 }
@@ -45,9 +48,9 @@ export async function importar(archivo: File): Promise<void> {
     throw new Error('El archivo no es una copia válida.')
   }
   if (datos?.app !== 'bocado') throw new Error('Este archivo no es una copia de Bocado.')
-  await db.transaction('rw', [db.perfil, db.ajustes, db.comidas, db.ejercicios, db.pesos, db.agua], async () => {
+  await db.transaction('rw', [db.perfil, db.ajustes, db.comidas, db.ejercicios, db.pesos, db.agua, db.recetas], async () => {
     const actuales = await db.ajustes.get(1)
-    await Promise.all([db.perfil.clear(), db.ajustes.clear(), db.comidas.clear(), db.ejercicios.clear(), db.pesos.clear(), db.agua.clear()])
+    await Promise.all([db.perfil.clear(), db.ajustes.clear(), db.comidas.clear(), db.ejercicios.clear(), db.pesos.clear(), db.agua.clear(), db.recetas.clear()])
     await db.perfil.bulkPut(datos.perfil as never[])
     // Si la copia no trae claves, conservamos las que ya hay en este iPhone
     await db.ajustes.bulkPut(
@@ -61,6 +64,7 @@ export async function importar(archivo: File): Promise<void> {
     await db.ejercicios.bulkPut(datos.ejercicios as never[])
     await db.pesos.bulkPut(datos.pesos as never[])
     await db.agua.bulkPut(datos.agua as never[])
+    await db.recetas.bulkPut((datos.recetas ?? []) as never[])
   })
 }
 

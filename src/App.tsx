@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { BarChart3, Dumbbell, House, PencilLine, Plus, ScanLine, Settings, Scale } from 'lucide-react'
+import { BarChart3, ChefHat, Dumbbell, House, PencilLine, Plus, ScanLine, Settings, Scale } from 'lucide-react'
 import { usePerfil, useAjustes } from './hooks'
 import { NavContext, type Nav, type Pestana, type Ruta } from './nav'
 import { Aviso, Hoja } from './components/ui'
@@ -17,6 +17,9 @@ import RegistrarEjercicio from './screens/RegistrarEjercicio'
 import RegistrarPeso from './screens/RegistrarPeso'
 import SinClave from './screens/SinClave'
 import DatosPersonales from './screens/DatosPersonales'
+import Recetas from './screens/Recetas'
+import NuevaReceta from './screens/NuevaReceta'
+import DetalleReceta from './screens/DetalleReceta'
 
 export default function App() {
   const perfil = usePerfil()
@@ -80,6 +83,7 @@ export default function App() {
               <Progreso />
             </Suspense>
           )}
+          {pestana === 'recetas' && <Recetas />}
           {pestana === 'ajustes' && <AjustesPantalla />}
         </div>
 
@@ -103,6 +107,8 @@ export default function App() {
             {r.tipo === 'peso' && <RegistrarPeso />}
             {r.tipo === 'sinClave' && <SinClave />}
             {r.tipo === 'datos' && <DatosPersonales />}
+            {r.tipo === 'nuevaReceta' && <NuevaReceta />}
+            {r.tipo === 'receta' && <DetalleReceta id={r.id} />}
           </div>
         ))}
 
@@ -126,7 +132,7 @@ function BarraPestanas({ pestana, onCambio, onMas }: { pestana: Pestana; onCambi
     <button
       type="button"
       onClick={() => onCambio(p)}
-      className={`flex h-14 w-[72px] flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors ${pestana === p ? 'text-black' : 'text-gris-claro'}`}
+      className={`flex h-14 w-[68px] flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors ${pestana === p ? 'text-black' : 'text-gris-claro'}`}
     >
       <Icono size={24} strokeWidth={pestana === p ? 2.3 : 1.8} />
       {texto}
@@ -138,9 +144,10 @@ function BarraPestanas({ pestana, onCambio, onMas }: { pestana: Pestana; onCambi
         className="absolute inset-x-0 bottom-0 z-30 border-t border-black/[.04] bg-white/90 backdrop-blur-xl"
         style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 8px)' }}
       >
-        <div className="flex h-16 items-center pl-3">
+        <div className="flex h-16 items-center pl-2">
           {item('inicio', 'Inicio', House)}
           {item('progreso', 'Progreso', BarChart3)}
+          {item('recetas', 'Recetas', ChefHat)}
           {item('ajustes', 'Ajustes', Settings)}
         </div>
       </nav>

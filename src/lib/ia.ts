@@ -157,3 +157,147 @@ export async function estimarEjercicio(config: ConfigIA, descripcion: string, pe
   ])
   return { ...r, kcal: Math.round(Math.max(0, r.kcal)), minutos: Math.round(Math.max(1, r.minutos)) }
 }
+
+// ───────────────────────── Recetas ─────────────────────────
+
+export interface ResultadoIngredientes {
+  ingredientes: string[]
+  sugerencias: { nombre: string; motivo: string }[]
+  nota: string
+}
+
+export interface RecetaGenerada {
+  titulo: string
+  emoji: string
+  descripcion: string
+  raciones: number
+  minutos: number
+  dificultad: 'facil' | 'media' | 'dificil'
+  ingredientes: { nombre: string; cantidad: string }[]
+  pasos: { texto: string; minutos: number }[]
+  nutricion: { kcal: number; proteina: number; carbohidratos: number; grasas: number }
+  consejo: string
+}
+
+const ESQUEMA_INGREDIENTES = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['ingredientes', 'sugerencias', 'nota'],
+  properties: {
+    ingredientes: { type: 'array', items: { type: 'string' }, description: 'Ingredientes reconocidos, nombre corto en español de España' },
+    sugerencias: {
+      type: 'array',
+      description: 'Entre 4 y 8 condimentos o extras que harían el plato más rico y saludable',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['nombre', 'motivo'],
+        properties: {
+          nombre: { type: 'string' },
+          motivo: { type: 'string', description: 'Por qué mejora el plato, en pocas palabras' },
+        },
+      },
+    },
+    nota: { type: 'string', description: 'Vacía si todo va bien; si no se ve comida, explícalo' },
+  },
+} as const
+
+const ESQUEMA_RECETA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['titulo', 'emoji', 'descripcion', 'raciones', 'minutos', 'dificultad', 'ingredientes', 'pasos', 'nutricion', 'consejo'],
+  properties: {
+    titulo: { type: 'string' },
+    emoji: { type: 'string', description: 'Un solo emoji que represente el plato' },
+    descripcion: { type: 'string', description: 'Una o dos frases apetecibles' },
+    raciones: { type: 'integer' },
+    minutos: { type: 'integer', description: 'Tiempo total' },
+    dificultad: { type: 'string', enum: ['facil', 'media', 'dificil'] },
+    ingredientes: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['nombre', 'cantidad'],
+        properties: { nombre: { type: 'string' }, cantidad: { type: 'string', description: 'p. ej. "200 g", "1 cucharada"' } },
+      },
+    },
+    pasos: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['texto', 'minutos'],
+        properties: {
+          texto: { type: 'string', description: 'Una sola acción clara' },
+          minutos: { type: 'integer', description: 'Minutos de espera o cocción de este paso; 0 si no hay' },
+        },
+      },
+    },
+    nutricion: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['kcal', 'proteina', 'carbohidratos', 'grasas'],
+      description: 'Por ración',
+      properties: { kcal: { type: 'number' }, proteina: { type: 'number' }, carbohidratos: { type: 'number' }, grasas: { type: 'number' } },
+    },
+    consejo: { type: 'string', description: 'Un consejo para que quede mejor o más saludable' },
+  },
+} as const
+
+const SISTEMA_INGREDIENTES = `Eres un cocinero y nutricionista. Reconoces ingredientes en fotos o listas y propones cómo convertirlos en un plato rico y saludable, al estilo de la cocina casera española.
+
+- "ingredientes": los alimentos que aparecen (en la foto o en el texto), con nombres cortos y naturales en español de España. Sin cantidades.
+- "sugerencias": entre 4 y 8 extras que no estén ya en la lista: hierbas, especias, ácidos (limón, vinagre), aromáticos (ajo, cebolla), verduras o semillas que aporten sabor sin añadir mucha grasa ni azúcar. Prioriza cosas habituales en una cocina española.
+- Si no se ve comida, deja las listas vacías y explícalo en "nota".`
+
+const SISTEMA_RECETA = `Eres un cocinero y nutricionista que crea recetas caseras, ricas y saludables, en español de España y con medidas métricas.
+
+- Usa como base los ingredientes indicados y añade los extras elegidos. Puedes usar básicos de despensa (sal, pimienta, aceite de oliva, agua) aunque no estén en la lista.
+- Elige técnicas saludables (plancha, horno, vapor, salteado con poco aceite) y cantidades realistas para las raciones pedidas.
+- Pasos claros, en orden y con una sola acción cada uno, pensados para seguirlos con el móvil en la cocina. Indica temperaturas y señales de punto ("hasta que esté dorado").
+- La nutrición es por ración, estimada.
+- Respeta cualquier preferencia del usuario (sin gluten, vegetariano, rápido, al horno…).`
+
+export async function identificarIngredientes(config: ConfigIA, entrada: { foto?: string; texto?: string }): Promise<ResultadoIngredientes> {
+  const partes: Parte[] = []
+  if (entrada.foto) partes.push({ tipo: 'imagen', dataUrl: entrada.foto })
+  partes.push({
+    tipo: 'texto',
+    texto: entrada.texto?.trim()
+      ? `${entrada.foto ? 'Además de lo que se ve en la foto, tengo' : 'Tengo estos ingredientes'}: ${entrada.texto.trim()}`
+      : 'Dime qué ingredientes ves en la foto y qué añadirías.',
+  })
+  const r = await pedir<ResultadoIngredientes>(config, SISTEMA_INGREDIENTES, ESQUEMA_INGREDIENTES, partes)
+  const limpio = (s: string) => s.trim().replace(/\s+/g, ' ')
+  return {
+    ingredientes: [...new Set((r.ingredientes ?? []).map(limpio).filter(Boolean))],
+    sugerencias: (r.sugerencias ?? []).filter((s) => s.nombre?.trim()).map((s) => ({ nombre: limpio(s.nombre), motivo: limpio(s.motivo ?? '') })),
+    nota: r.nota?.trim() ?? '',
+  }
+}
+
+export async function crearReceta(
+  config: ConfigIA,
+  datos: { ingredientes: string[]; extras: string[]; raciones: number; preferencias: string },
+): Promise<RecetaGenerada> {
+  const texto =
+    `Ingredientes que tengo: ${datos.ingredientes.join(', ')}.\n` +
+    (datos.extras.length ? `Quiero añadir también: ${datos.extras.join(', ')}.\n` : '') +
+    `Raciones: ${datos.raciones}.\n` +
+    (datos.preferencias.trim() ? `Preferencias: ${datos.preferencias.trim()}\n` : '') +
+    'Crea la receta.'
+  const r = await pedir<RecetaGenerada>(config, SISTEMA_RECETA, ESQUEMA_RECETA, [{ tipo: 'texto', texto }])
+  const n = (v: unknown) => Math.max(0, Math.round(Number(v) || 0))
+  return {
+    ...r,
+    titulo: r.titulo?.trim() || 'Receta',
+    emoji: r.emoji?.trim() || '🍽️',
+    raciones: Math.max(1, n(r.raciones) || datos.raciones),
+    minutos: n(r.minutos),
+    dificultad: ['facil', 'media', 'dificil'].includes(r.dificultad) ? r.dificultad : 'media',
+    ingredientes: (r.ingredientes ?? []).filter((i) => i.nombre?.trim()),
+    pasos: (r.pasos ?? []).filter((p) => p.texto?.trim()).map((p) => ({ texto: p.texto.trim(), minutos: n(p.minutos) })),
+    nutricion: { kcal: n(r.nutricion?.kcal), proteina: n(r.nutricion?.proteina), carbohidratos: n(r.nutricion?.carbohidratos), grasas: n(r.nutricion?.grasas) },
+  }
+}

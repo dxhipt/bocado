@@ -8,6 +8,8 @@ export type Ruta =
   | { tipo: 'peso' }
   | { tipo: 'sinClave' }
   | { tipo: 'datos' }
+  | { tipo: 'nuevaReceta' }
+  | { tipo: 'receta'; id: number }
 
 export interface Nav {
   abrir: (r: Ruta) => void
@@ -19,7 +21,7 @@ export interface Nav {
   setDia: (d: string) => void
 }
 
-export type Pestana = 'inicio' | 'progreso' | 'ajustes'
+export type Pestana = 'inicio' | 'progreso' | 'recetas' | 'ajustes'
 
 export const NavContext = createContext<Nav>(null as unknown as Nav)
 export const useNav = () => useContext(NavContext)
